@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>代码库一键转 LLM Prompt 打包器（Repomix 纯浏览器版 + 272k 上下文悬崖红线仪表盘）</title>
+  <meta name="description" content="100% 纯浏览器本地拖拽文件夹合并为标准 XML/Markdown Prompt（零代码上传）：实时监测 GPT-6.3 272,000 Token 整单跳档红线，一键剔除 lockfile/dist/tests 降回短档，对比官方 USD 与 CCSSB 0.08x 源头池审全库单次成本。">
+  <link rel="alternate" hreflang="en" href="../">
+  <link rel="alternate" hreflang="zh-CN" href="./">
+  <link rel="alternate" hreflang="x-default" href="../">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="./">📦 RepoPromptPacker <span class="badge">纯浏览器本地读取 · 零代码上传</span></a>
+  <nav class="nav-links">
+    <a href="./" class="active">代码库打包 &amp; 272k 体检</a>
+    <a href="../">English</a>
+    <a class="cta-pill" href="https://ccssb.cc/connect?utm_source=gh-repo-prompt-packer" target="_blank" rel="noopener">🔥 0.08x GPT-6.3 几分钱审全库 →</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <h1>代码库拖拽转 XML / Markdown Prompt + 272,000 Token 跳档悬崖体检台</h1>
+  <p class="sub">基于浏览器原生 File API 本地遍历项目目录（<strong>源码 0 字节出本机，自动跳过二进制与 <code>.git</code></strong>）。一眼揪出把上下文撑爆 <strong>272k 双倍计费红线</strong>的 <code>lockfile</code> 与构建产物，一键降维回短档标准价。</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <div id="dropzone" class="dropzone">
+        <div class="dropzone-title">📂 直接把本地项目文件夹拖到这里</div>
+        <div class="dropzone-sub">纯浏览器内存读取多级目录树，绝不向任何服务器上传源码文件。</div>
+        <div class="dropzone-actions">
+          <button type="button" class="primary" onclick="document.getElementById('dirInput').click()">选择本地项目文件夹</button>
+          <button type="button" onclick="document.getElementById('filesInput').click()">选择多个代码文件</button>
+          <button type="button" onclick="loadZhDemo()">⚡ 载入 318k 超线演示仓库（实测一键降维）</button>
+        </div>
+        <input id="dirInput" type="file" webkitdirectory directory multiple style="display:none">
+        <input id="filesInput" type="file" multiple style="display:none">
+      </div>
+
+      <div class="gauge-card">
+        <div class="gauge-top">
+          <div>
+            <span style="font-size:0.8rem;color:var(--muted);font-weight:600;">当前打包总长度：</span>
+            <strong id="totalTokLabel" style="font-size:1.3rem;margin-left:4px;">0 tokens</strong>
+            <span id="fileCountBadge" class="badge cyan" style="margin-left:6px;">0 / 0 文件</span>
+          </div>
+          <button type="button" class="amber-btn" onclick="rescueZhCliff()">✂️ 一键剔除噪音降回 &lt;272k 短档</button>
+        </div>
+        <div class="gauge-track">
+          <div id="gaugeFill" class="gauge-fill" style="width:0%"></div>
+          <div class="gauge-redline" title="272,000 Token 整单跳档红线"></div>
+        </div>
+        <div class="gauge-scale">
+          <span>0</span>
+          <span>136k</span>
+          <span style="color:#fca5a5;font-weight:700;">▲ 272,000 整单双倍跳档红线</span>
+          <span>400k+</span>
+        </div>
+      </div>
+
+      <label>一键瘦身过滤器（勾选即实时重算 Token 与账单）</label>
+      <div class="filter-grid">
+        <label class="filter-chip"><input type="checkbox" id="fltLock"> 剔除锁文件 (<code>pnpm-lock</code> / <code>Cargo.lock</code> 等)</label>
+        <label class="filter-chip"><input type="checkbox" id="fltDist"> 剔除构建产物 (<code>dist/</code> / <code>node_modules/</code>)</label>
+        <label class="filter-chip"><input type="checkbox" id="fltTests"> 剔除单测与快照 (<code>*.spec.*</code> / <code>tests/</code>)</label>
+        <label class="filter-chip"><input type="checkbox" id="fltDocs"> 剔除 <code>*.d.ts</code> / <code>*.min.js</code> / <code>*.svg</code> / Map</label>
+        <label class="filter-chip" style="grid-column: 1 / -1;"><input type="checkbox" id="fltComments"> 剥离代码注释与多余空行（额外再省 ~12%–18% Token）</label>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <label style="margin:0;">Token 占用排行（可单独取消勾选超大非核心文件）</label>
+        <span style="font-size:0.75rem;color:var(--muted);" id="prunedSavedNote">已瘦身 0 tok</span>
+      </div>
+      <div id="fileLeaderboard" class="file-list"></div>
+
+      <div class="toolbar-row">
+        <div>
+          <label for="fmtSel">导出 Prompt 标准格式</label>
+          <select id="fmtSel">
+            <option value="xml">Repomix 标准 XML (&lt;repository&gt; + 目录树)</option>
+            <option value="md">Markdown (目录树 + 语法高亮代码块)</option>
+          </select>
+        </div>
+        <div>
+          <label for="modelSel">全库审查目标模型</label>
+          <select id="modelSel">
+            <option value="astra63">GPT-6.3 Astra（官方 $8/$40 · 0.08x 专属组 ¥0.64/¥3.20）</option>
+            <option value="sol62">GPT-6.2 Sol（官方 $2/$10 · 0.17x 纯Pro组 ¥0.34/¥1.70）</option>
+            <option value="claude55">Claude Sonnet 5.5（官方 $3/$15 · Claude Max 组 ¥2.20/¥11.0）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toolbar-row">
+        <div>
+          <label for="auditsMonth">每月全库审查 / CI 提问次数</label>
+          <input id="auditsMonth" type="number" value="150" min="1" step="10">
+        </div>
+        <div>
+          <label for="fxInput">汇率折算参考（1 USD = ¥ CNY）</label>
+          <input id="fxInput" type="number" value="7.20" min="5.5" max="8.5" step="0.05">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div id="cliffDangerBox" class="cliff-warn"></div>
+        <div id="cliffSafeBox" class="cliff-safe"></div>
+
+        <div class="stat-row">
+          <div class="stat">
+            <div class="k">单次审全库（官方 USD）</div>
+            <div class="v" id="singleOff">$0.00</div>
+            <div class="sub-v" id="singleOffSub">折合 ≈ ¥0.00 / 次</div>
+          </div>
+          <div class="stat highlight">
+            <div class="k">单次审全库（CCSSB 源头）</div>
+            <div class="v" id="singleOur">¥0.00</div>
+            <div class="sub-v" id="singleOurSub">站内实付 CNY（1额度=¥1）</div>
+          </div>
+          <div class="stat highlight">
+            <div class="k">团队每月立省总额</div>
+            <div class="v" id="monthlySave">¥0</div>
+            <div class="sub-v" id="monthlySaveSub">按每月 150 次全库审查计</div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <label for="packedOut" style="margin:0;">合并后的标准 Prompt 预览</label>
+          <div style="display:flex;gap:8px;">
+            <button type="button" onclick="copyZhPacked(this)">📋 一键复制完整 Prompt</button>
+            <button type="button" class="primary" onclick="downloadZhPacked()">⬇ 下载打包文件</button>
+          </div>
+        </div>
+        <textarea id="packedOut" readonly spellcheck="false"></textarea>
+
+        <div class="ad-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:0.98rem;">🚀 审完整个代码库仅需 <span id="pennyHighlight" style="color:#34d399;">¥0.12 CNY</span>（官方直连需 <span id="retailHighlight">$1.50 USD</span>）</strong>
+            <span class="badge">Pelican 30分钟实时测智公开可查</span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin:8px 0 10px;">
+            公开透明口径（<code>1 额度 = ¥1 CNY</code>，实时价目见 <a href="https://ccssb.cc/api/pricing" target="_blank" rel="noopener">ccssb.cc/api/pricing</a>）：<strong>GPT-6.3AStra专属分组 (×0.08)</strong> 短档仅 <code>¥0.64</code> 输入 / <code>¥0.032</code> 缓存读 / <code>¥3.20</code> 输出（每百万 Token）。追问第二轮命中缓存后审全库不到 1 分钱！支持团队主子账号与企业普票（<code>¥3,000</code> 起开）：
+          </p>
+          <pre id="cliSnippet"></pre>
+          <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+            <a class="btn green" href="https://ccssb.cc/connect?utm_source=gh-repo-prompt-packer" target="_blank" rel="noopener">一键接入 Claude Code / Codex / Cursor →</a>
+            <a class="btn" href="https://ccssb.cc/pelican?utm_source=gh-repo-prompt-packer" target="_blank" rel="noopener">Pelican 实时智商检测</a>
+            <a class="btn" href="https://ccssb.cc/docs/enterprise-billing-invoice/?utm_source=gh-repo-prompt-packer" target="_blank" rel="noopener">企业对公开票说明</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../packer-engine.js"></script>
+<script>
+let repoFiles = [];
+let fullPackedCache = "";
+
+function getFilters() {
+  return {
+    noLock: document.getElementById("fltLock").checked,
+    noDist: document.getElementById("fltDist").checked,
+    noTests: document.getElementById("fltTests").checked,
+    noDocsAssets: document.getElementById("fltDocs").checked,
+    stripComments: document.getElementById("fltComments").checked
+  };
+}
+
+function calcActive(filters) {
+  let sum = 0, cnt = 0;
+  for (const r of repoFiles) {
+    if (RepoPacker.isFileActive(r, filters)) {
+      sum += filters.stripComments ? r.strippedTokens : r.rawTokens;
+      cnt++;
+    }
+  }
+  return { tokens: sum + cnt * 8, cnt };
+}
+
+function rescueZhCliff() {
+  document.getElementById("fltLock").checked = true;
+  document.getElementById("fltDist").checked = true;
+  let f = getFilters();
+  if (calcActive(f).tokens > 270000) {
+    document.getElementById("fltTests").checked = true;
+    document.getElementById("fltDocs").checked = true;
+    f = getFilters();
+  }
+  if (calcActive(f).tokens > 270000) {
+    document.getElementById("fltComments").checked = true;
+    f = getFilters();
+  }
+  if (calcActive(f).tokens > 268000) {
+    const sorted = repoFiles.slice().sort((a, b) => b.rawTokens - a.rawTokens);
+    for (const item of sorted) {
+      if (!RepoPacker.isFileActive(item, f) || /readme\.md$/i.test(item.path)) continue;
+      item.manualEnabled = false;
+      if (calcActive(f).tokens <= 268000) break;
+    }
+  }
+  renderZh();
+}
+
+function toggleZhFile(idx, checked) {
+  if (repoFiles[idx]) { repoFiles[idx].manualEnabled = checked; renderZh(); }
+}
+
+function renderZh() {
+  const filters = getFilters();
+  const fmt = document.getElementById("fmtSel").value;
+  const modelKey = document.getElementById("modelSel").value;
+  const auditsMonth = Math.max(1, Number(document.getElementById("auditsMonth").value || 150));
+  const fxRate = Math.max(5.0, Number(document.getElementById("fxInput").value || 7.2));
+
+  const rawTotal = repoFiles.reduce((acc, r) => acc + r.rawTokens + 8, 0);
+  const { tokens: activeTokens, cnt } = calcActive(filters);
+  const saved = Math.max(0, rawTotal - activeTokens);
+
+  document.getElementById("totalTokLabel").textContent = activeTokens.toLocaleString() + " tokens";
+  document.getElementById("fileCountBadge").textContent = cnt + " / " + repoFiles.length + " 文件";
+  document.getElementById("prunedSavedNote").textContent =
+    saved > 0 ? "已剔除 -" + saved.toLocaleString() + " tok (-" + Math.round((saved / Math.max(1, rawTotal)) * 100) + "%)" : "未剔除噪音";
+
+  const pct = Math.min(100, (activeTokens / 400000) * 100);
+  const gFill = document.getElementById("gaugeFill");
+  gFill.style.width = pct.toFixed(1) + "%";
+  gFill.className = "gauge-fill" + (activeTokens > 272000 ? " danger" : activeTokens > 230000 ? " warn" : "");
+
+  const indexed = repoFiles.map((r, idx) => ({ r, idx })).sort((a, b) => b.r.rawTokens - a.r.rawTokens).slice(0, 25);
+  document.getElementById("fileLeaderboard").innerHTML = indexed
+    .map(({ r, idx }) => {
+      const active = RepoPacker.isFileActive(r, filters);
+      const tok = filters.stripComments ? r.strippedTokens : r.rawTokens;
+      let tag = "";
+      if (r.flags.isLockfile) tag = ' <span class="badge amber">锁文件</span>';
+      else if (r.flags.isDist) tag = ' <span class="badge red">构建产物</span>';
+      else if (r.flags.isTest) tag = ' <span class="badge cyan">测试</span>';
+      return `<div class="file-row${active ? "" : " excluded"}">
+        <label class="file-path" style="margin:0;cursor:pointer;color:var(--text);font-weight:500;">
+          <input type="checkbox" ${r.manualEnabled ? "checked" : ""} onchange="toggleZhFile(${idx}, this.checked)">
+          <span>${r.path}</span>${tag}
+        </label>
+        <span class="file-tok">${tok.toLocaleString()} tok</span>
+      </div>`;
+    })
+    .join("");
+
+  fullPackedCache = RepoPacker.packRepository(repoFiles, filters, fmt);
+  document.getElementById("packedOut").value =
+    fullPackedCache.length > 24000
+      ? fullPackedCache.slice(0, 24000) + "\n\n... [预览截断于 24,000 字符以保证流畅度，点击复制/下载可导出全部 " + fullPackedCache.length.toLocaleString() + " 字符] ..."
+      : fullPackedCache;
+
+  const cost = RepoPacker.calcRepoAuditCost({
+    modelKey, inputTokens: activeTokens, outputTokens: 2500, auditsPerMonth: auditsMonth, fxRate
+  });
+
+  const dangerBox = document.getElementById("cliffDangerBox");
+  const safeBox = document.getElementById("cliffSafeBox");
+  dangerBox.style.display = "none";
+  safeBox.style.display = "none";
+
+  if (cost.isLong) {
+    dangerBox.style.display = "block";
+    dangerBox.innerHTML = `🚨 <strong>已触发 >272,000 Token 整单双倍计费悬崖（当前 ${activeTokens.toLocaleString()} tok）！</strong> 点击左侧黄色按钮「✂️ 一键剔除噪音降回 &lt;272k 短档」，立省一半单价！`;
+  } else if (rawTotal > 272000 && activeTokens <= 272000) {
+    safeBox.style.display = "block";
+    safeBox.innerHTML = `✅ <strong>成功拉回 272k 短档安全区！</strong> 原始目录共 <strong>${rawTotal.toLocaleString()} tok</strong>（长档双倍价），瘦身后仅 <strong>${activeTokens.toLocaleString()} tok</strong>，享受标准短档单价！`;
+  }
+
+  document.getElementById("singleOff").textContent = "$" + cost.singleOffUsd.toFixed(2);
+  document.getElementById("singleOffSub").textContent = "折合 ≈ ¥" + cost.singleOffCny.toFixed(2) + " CNY / 次";
+  document.getElementById("singleOur").textContent = "¥" + cost.singleOurCny.toFixed(2);
+  document.getElementById("singleOurSub").textContent = "折合 ≈ $" + cost.singleOurUsd.toFixed(3) + " USD (@" + fxRate.toFixed(2) + ")";
+
+  const saveCny = Math.max(0, cost.monthlyOffCny - cost.monthlyOurCny);
+  document.getElementById("monthlySave").textContent = "¥" + saveCny.toFixed(0);
+  document.getElementById("monthlySaveSub").textContent = "折合省 $" + (saveCny / fxRate).toFixed(0) + " USD / 月";
+
+  document.getElementById("pennyHighlight").textContent = "¥" + cost.singleOurCny.toFixed(2) + " CNY";
+  document.getElementById("retailHighlight").textContent = "$" + cost.singleOffUsd.toFixed(2) + " USD (≈¥" + cost.singleOffCny.toFixed(1) + ")";
+
+  document.getElementById("cliSnippet").textContent =
+`export OPENAI_BASE_URL="https://ccssb.cc/v1"
+export OPENAI_API_KEY="sk-your-ccssb-key"
+# 打包体积：${activeTokens.toLocaleString()} tokens（${cost.isLong ? ">272k 长档" : "<=272k 短档"}）| ${cost.model.groupNote}
+# 单次审全库实付：¥${cost.singleOurCny.toFixed(2)} CNY（对比官方直连 $${cost.singleOffUsd.toFixed(2)} USD ≈ ¥${cost.singleOffCny.toFixed(2)}）`;
+}
+
+function loadZhDemo() {
+  repoFiles = RepoPacker.createDemoMonorepo();
+  document.getElementById("fltLock").checked = false;
+  document.getElementById("fltDist").checked = false;
+  document.getElementById("fltTests").checked = false;
+  document.getElementById("fltDocs").checked = false;
+  document.getElementById("fltComments").checked = false;
+  renderZh();
+}
+
+function copyZhPacked(btn) {
+  navigator.clipboard.writeText(fullPackedCache);
+  const old = btn.textContent;
+  btn.textContent = "✔ 已复制全库 Prompt";
+  setTimeout(() => { btn.textContent = old; }, 1500);
+}
+
+function downloadZhPacked() {
+  const ext = document.getElementById("fmtSel").value === "xml" ? "xml" : "md";
+  const blob = new Blob([fullPackedCache], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "repo-prompt-context." + ext;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+const dz = document.getElementById("dropzone");
+dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+dz.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  dz.classList.remove("dragover");
+  const files = await RepoPacker.ingestDataTransfer(e.dataTransfer);
+  if (files.length > 0) { repoFiles = files; renderZh(); }
+});
+document.getElementById("dirInput").addEventListener("change", async (e) => {
+  const files = await RepoPacker.ingestFileList(e.target.files);
+  if (files.length > 0) { repoFiles = files; renderZh(); }
+});
+document.getElementById("filesInput").addEventListener("change", async (e) => {
+  const files = await RepoPacker.ingestFileList(e.target.files);
+  if (files.length > 0) { repoFiles = files; renderZh(); }
+});
+document.querySelectorAll("select, input[type='checkbox'], input[type='number']").forEach((el) => {
+  el.addEventListener("input", renderZh);
+  el.addEventListener("change", renderZh);
+});
+
+loadZhDemo();
+</script>
+</body>
+</html>

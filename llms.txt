@@ -1,0 +1,5 @@
+# RepoPromptPacker
+> 100% browser-based local repository-to-prompt XML/Markdown packer (Repomix browser alternative) with real-time 272,000-token context cliff gauge, 1-click lockfile/dist/test pruning, and single-audit API cost comparison.
+
+- [Repo to XML/Markdown Prompt Packer & 272k Cliff Gauge](/): Drag and drop any local folder via HTML5 File API (zero server uploads) to merge source code into Repomix XML or Markdown, strip bloat below 272,000 tokens, and benchmark official USD vs 0.08x CCSSB CNY full-repo review cost.
+- [代码库拖拽转 LLM Prompt 打包器与 272k 跳档体检台 (中文版)](/zh/): 纯前端本地读取目录树生成标准 XML/Markdown Prompt，一键剔除 lockfile/构建产物拉回 272k 短档安全区。

@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repo to Prompt Packer Online — 272k Context Cliff Gauge & Codebase Token Counter</title>
+  <meta name="description" content="100% browser-based Repomix alternative: drag and drop any local codebase folder to pack into XML or Markdown for Claude Code & GPT-6.3 Astra, strip lockfiles/tests/dist in 1 click to stay under the 272,000-token price cliff, and compare single-audit API costs.">
+  <link rel="alternate" hreflang="en" href="./">
+  <link rel="alternate" hreflang="zh-CN" href="./zh/">
+  <link rel="alternate" hreflang="x-default" href="./">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="./">📦 RepoPromptPacker <span class="badge">100% Local File API · Zero Upload</span></a>
+  <nav class="nav-links">
+    <a href="./" class="active">Repo → XML/MD Packer</a>
+    <a href="./zh/">中文版</a>
+    <a class="cta-pill" href="https://ccssb.cc/connect?utm_source=gh-repo-prompt-packer" target="_blank" rel="noopener">🔥 Audit Full Repo at 0.08x GPT-6.3 →</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <h1>Pack Any Local Codebase to XML / Markdown + 272k Token Cliff Gauge</h1>
+  <p class="sub">Drag a project folder right into your browser — <strong>zero bytes leave your machine</strong>. Automatically detect when `package-lock.json`, `dist/`, or test snapshots push your prompt past the <strong>272,000-token 2× price cliff</strong>, and prune back to standard short-tier pricing in 1 click.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <div id="dropzone" class="dropzone">
+        <div class="dropzone-title">📂 Drag & Drop a Project Folder Here</div>
+        <div class="dropzone-sub">Reads nested directories locally via HTML5 File System Access / WebKit Directory API. Binary files &amp; <code>.git/</code> are skipped automatically.</div>
+        <div class="dropzone-actions">
+          <button type="button" class="primary" onclick="document.getElementById('dirInput').click()">Select Local Folder</button>
+          <button type="button" onclick="document.getElementById('filesInput').click()">Select Individual Files</button>
+          <button type="button" onclick="loadDemoRepo(false)">⚡ Load 318k Demo Monorepo (Over Cliff)</button>
+        </div>
+        <input id="dirInput" type="file" webkitdirectory directory multiple style="display:none">
+        <input id="filesInput" type="file" multiple style="display:none">
+      </div>
+
+      <div class="gauge-card">
+        <div class="gauge-top">
+          <div>
+            <span style="font-size:0.8rem;color:var(--muted);font-weight:600;">Active Packed Prompt Size:</span>
+            <strong id="totalTokLabel" style="font-size:1.3rem;margin-left:6px;">0 tokens</strong>
+            <span id="fileCountBadge" class="badge cyan" style="margin-left:6px;">0 / 0 files</span>
+          </div>
+          <button type="button" class="amber-btn" id="rescueBtn" onclick="rescueCliff()">✂️ 1-Click Rescue &lt; 272k Cliff</button>
+        </div>
+        <div class="gauge-track">
+          <div id="gaugeFill" class="gauge-fill" style="width:0%"></div>
+          <div class="gauge-redline" title="272,000-Token Whole-Request Price Cliff"></div>
+        </div>
+        <div class="gauge-scale">
+          <span>0</span>
+          <span>136k</span>
+          <span style="color:#fca5a5;font-weight:700;">▲ 272,000 Cliff (2× Rate Jump)</span>
+          <span>400k+</span>
+        </div>
+      </div>
+
+      <label>1-Click Noise &amp; Bloat Pruners (Instant Local Re-Pack)</label>
+      <div class="filter-grid">
+        <label class="filter-chip"><input type="checkbox" id="fltLock"> Strip Lockfiles (<code>pnpm-lock</code>, <code>Cargo.lock</code>…)</label>
+        <label class="filter-chip"><input type="checkbox" id="fltDist"> Strip <code>dist/</code>, <code>node_modules/</code>, <code>build/</code></label>
+        <label class="filter-chip"><input type="checkbox" id="fltTests"> Strip Tests &amp; Snapshots (<code>*.spec.*</code>, <code>tests/</code>)</label>
+        <label class="filter-chip"><input type="checkbox" id="fltDocs"> Strip <code>*.d.ts</code>, <code>*.min.js</code>, <code>*.svg</code>, Maps</label>
+        <label class="filter-chip" style="grid-column: 1 / -1;"><input type="checkbox" id="fltComments"> Strip Code Comments &amp; Collapse Blank Lines (~12–18% extra savings)</label>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <label style="margin:0;">Heaviest Files by Token Weight (Uncheck to Exclude)</label>
+        <span style="font-size:0.75rem;color:var(--muted);" id="prunedSavedNote">Pruned 0 tokens</span>
+      </div>
+      <div id="fileLeaderboard" class="file-list"></div>
+
+      <div class="toolbar-row">
+        <div>
+          <label for="fmtSel">Output Prompt Format</label>
+          <select id="fmtSel">
+            <option value="xml">Repomix-Style XML (&lt;repository&gt; + &lt;file path="..."&gt;)</option>
+            <option value="md">Markdown (Directory Tree + Fenced Code Blocks)</option>
+          </select>
+        </div>
+        <div>
+          <label for="modelSel">Target Audit Model</label>
+          <select id="modelSel">
+            <option value="astra63">GPT-6.3 Astra ($8/$40 · CCSSB ¥0.64/¥3.20)</option>
+            <option value="sol62">GPT-6.2 Sol ($2/$10 · CCSSB ¥0.34/¥1.70)</option>
+            <option value="claude55">Claude Sonnet 5.5 ($3/$15 · CCSSB ¥2.20/¥11.0)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toolbar-row">
+        <div>
+          <label for="auditsMonth">Full-Repo Audits / Month (Team + CI)</label>
+          <input id="auditsMonth" type="number" value="150" min="1" step="10">
+        </div>
+        <div>
+          <label for="fxInput">FX Reference (1 USD = ¥ CNY)</label>
+          <input id="fxInput" type="number" value="7.20" min="5.5" max="8.5" step="0.05">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div id="cliffDangerBox" class="cliff-warn"></div>
+        <div id="cliffSafeBox" class="cliff-safe"></div>
+
+        <div class="stat-row">
+          <div class="stat">
+            <div class="k">Single Repo Audit (Official)</div>
+            <div class="v" id="singleOff">$0.00</div>
+            <div class="sub-v" id="singleOffSub">Retail USD / run</div>
+          </div>
+          <div class="stat highlight">
+            <div class="k">Single Audit (CCSSB Pool)</div>
+            <div class="v" id="singleOur">¥0.00</div>
+            <div class="sub-v" id="singleOurSub">≈ $0.00 USD / run</div>
+          </div>
+          <div class="stat highlight">
+            <div class="k">Monthly CI / Team Savings</div>
+            <div class="v" id="monthlySave">$0.00</div>
+            <div class="sub-v" id="monthlySaveSub">150 full-repo runs/mo</div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <label for="packedOut" style="margin:0;">Packed Repository Prompt Preview</label>
+          <div style="display:flex;gap:8px;">
+            <button type="button" onclick="copyPacked(this)">📋 Copy Full Prompt</button>
+            <button type="button" class="primary" onclick="downloadPacked()">⬇ Download Prompt File</button>
+          </div>
+        </div>
+        <textarea id="packedOut" readonly spellcheck="false"></textarea>
+
+        <div class="ad-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:0.98rem;">⚡ Audit This Entire Codebase for <span id="pennyHighlight" style="color:#34d399;">¥0.12 CNY</span> Instead of <span id="retailHighlight">$1.50 USD</span></strong>
+            <span class="badge">Live 30-Min Pelican IQ Proof</span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin:8px 0 10px;">
+            Published rate card (<code>1 Quota = ¥1 CNY</code>, live rates at <a href="https://ccssb.cc/api/pricing" target="_blank" rel="noopener">ccssb.cc/api/pricing</a>): <strong>GPT-6.3 Astra Dedicated Pool (×0.08)</strong> charges <code>¥0.64</code>/1M input &amp; <code>¥3.20</code>/1M output (<code>≤272k</code>), or <code>¥0.032</code>/1M on cached follow-up questions!
+          </p>
+          <pre id="cliSnippet"></pre>
+          <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+            <a class="btn green" href="https://ccssb.cc/connect?utm_source=gh-repo-prompt-packer" target="_blank" rel="noopener">1-Click Connect Claude Code / Codex →</a>
+            <a class="btn" href="https://ccssb.cc/pelican?utm_source=gh-repo-prompt-packer" target="_blank" rel="noopener">Check Live Model IQ (Pelican)</a>
+            <a class="btn" href="https://ccssb.cc/docs/team-orgs-subaccounts/?utm_source=gh-repo-prompt-packer" target="_blank" rel="noopener">Team Sub-Accounts</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="faq">
+    <h2>Why Pruning Below 272,000 Tokens Matters for Full-Repo Prompts</h2>
+    <details open>
+      <summary>What happens when a packed repository crosses 272,000 tokens on GPT-6.3 Astra?</summary>
+      <p style="color:var(--muted);font-size:0.9rem;">GPT-6.3 Astra and GPT-6.2 Sol price requests using a whole-request threshold (<code>input_tokens &lt;= 272,000</code>). A single neglected <code>pnpm-lock.yaml</code> or <code>dist/bundle.js</code> pushing your repo from <code>190k</code> to <code>295k</code> tokens doubles the rate on <em>all 295,000 tokens</em> (official input jumps from <code>$8/1M</code> to <code>$16/1M</code>; CCSSB jumps from <code>¥0.64/1M</code> to <code>¥1.28/1M</code>). Pruning bloat first cuts volume AND halves per-token unit price.</p>
+    </details>
+    <details>
+      <summary>Is my proprietary source code uploaded to any server?</summary>
+      <p style="color:var(--muted);font-size:0.9rem;">Never. Folder traversal, binary filtering, token estimation, and XML/Markdown packing execute 100% inside your local browser tab via standard Web File APIs with zero network requests.</p>
+    </details>
+  </section>
+
+  <footer class="footer-note">
+    <span>100% Local Browser File API · Zero Server Uploads · Repomix XML &amp; Markdown Compatible</span>
+    <span><a href="./">English</a> · <a href="./zh/">中文站点</a> · <a href="https://ccssb.cc/docs/enterprise-billing-invoice/?utm_source=gh-repo-prompt-packer" target="_blank" rel="noopener">Enterprise Invoicing (from ¥3,000)</a></span>
+  </footer>
+</main>
+
+<script src="./packer-engine.js"></script>
+<script>
+let repoFiles = [];
+let fullPackedCache = "";
+let rawBaselineTokens = 0;
+
+function currentFilters() {
+  return {
+    noLock: document.getElementById("fltLock").checked,
+    noDist: document.getElementById("fltDist").checked,
+    noTests: document.getElementById("fltTests").checked,
+    noDocsAssets: document.getElementById("fltDocs").checked,
+    stripComments: document.getElementById("fltComments").checked
+  };
+}
+
+function calcTotalActiveTokens(filters) {
+  let sum = 0;
+  let activeCount = 0;
+  for (const r of repoFiles) {
+    if (RepoPacker.isFileActive(r, filters)) {
+      sum += filters.stripComments ? r.strippedTokens : r.rawTokens;
+      activeCount++;
+    }
+  }
+  // Add ~6 tokens per file for XML/Markdown wrapper tags & tree line
+  return { tokens: sum + activeCount * 8, activeCount };
+}
+
+function rescueCliff() {
+  document.getElementById("fltLock").checked = true;
+  document.getElementById("fltDist").checked = true;
+  let f = currentFilters();
+  if (calcTotalActiveTokens(f).tokens > 270000) {
+    document.getElementById("fltTests").checked = true;
+    document.getElementById("fltDocs").checked = true;
+    f = currentFilters();
+  }
+  if (calcTotalActiveTokens(f).tokens > 270000) {
+    document.getElementById("fltComments").checked = true;
+    f = currentFilters();
+  }
+  // If still > 268k, uncheck largest non-README files until safely under 268k
+  if (calcTotalActiveTokens(f).tokens > 268000) {
+    const sorted = repoFiles
+      .slice()
+      .sort((a, b) => b.rawTokens - a.rawTokens);
+    for (const item of sorted) {
+      if (!RepoPacker.isFileActive(item, f)) continue;
+      if (/readme\.md$/i.test(item.path)) continue;
+      item.manualEnabled = false;
+      if (calcTotalActiveTokens(f).tokens <= 268000) break;
+    }
+  }
+  renderAll();
+}
+
+function toggleFileManual(idx, checked) {
+  if (repoFiles[idx]) {
+    repoFiles[idx].manualEnabled = checked;
+    renderAll();
+  }
+}
+
+function renderAll() {
+  const filters = currentFilters();
+  const fmt = document.getElementById("fmtSel").value;
+  const modelKey = document.getElementById("modelSel").value;
+  const auditsMonth = Math.max(1, Number(document.getElementById("auditsMonth").value || 150));
+  const fxRate = Math.max(5.0, Number(document.getElementById("fxInput").value || 7.2));
+
+  rawBaselineTokens = repoFiles.reduce((acc, r) => acc + r.rawTokens + 8, 0);
+  const { tokens: activeTokens, activeCount } = calcTotalActiveTokens(filters);
+  const prunedDiff = Math.max(0, rawBaselineTokens - activeTokens);
+
+  document.getElementById("totalTokLabel").textContent = activeTokens.toLocaleString() + " tokens";
+  document.getElementById("fileCountBadge").textContent = activeCount + " / " + repoFiles.length + " files";
+  document.getElementById("prunedSavedNote").textContent =
+    prunedDiff > 0
+      ? "Pruned -" + prunedDiff.toLocaleString() + " tok (-" + Math.round((prunedDiff / Math.max(1, rawBaselineTokens)) * 100) + "%)"
+      : "0 tok pruned";
+
+  // Gauge scale: 400k full width -> 272k sits at 68%
+  const pct = Math.min(100, (activeTokens / 400000) * 100);
+  const gFill = document.getElementById("gaugeFill");
+  gFill.style.width = pct.toFixed(1) + "%";
+  gFill.className = "gauge-fill" + (activeTokens > 272000 ? " danger" : activeTokens > 230000 ? " warn" : "");
+
+  // Leaderboard (top 25 heaviest files)
+  const indexed = repoFiles.map((r, idx) => ({ r, idx })).sort((a, b) => b.r.rawTokens - a.r.rawTokens).slice(0, 25);
+  document.getElementById("fileLeaderboard").innerHTML = indexed
+    .map(({ r, idx }) => {
+      const active = RepoPacker.isFileActive(r, filters);
+      const tok = filters.stripComments ? r.strippedTokens : r.rawTokens;
+      let tag = "";
+      if (r.flags.isLockfile) tag = ' <span class="badge amber">lockfile</span>';
+      else if (r.flags.isDist) tag = ' <span class="badge red">dist/vendor</span>';
+      else if (r.flags.isTest) tag = ' <span class="badge cyan">test</span>';
+      return `<div class="file-row${active ? "" : " excluded"}">
+        <label class="file-path" style="margin:0;cursor:pointer;color:var(--text);font-weight:500;">
+          <input type="checkbox" ${r.manualEnabled ? "checked" : ""} onchange="toggleFileManual(${idx}, this.checked)">
+          <span>${r.path}</span>${tag}
+        </label>
+        <span class="file-tok">${tok.toLocaleString()} tok</span>
+      </div>`;
+    })
+    .join("");
+
+  fullPackedCache = RepoPacker.packRepository(repoFiles, filters, fmt);
+  // Display up to 24,000 chars in textarea for zero-lag scrolling while Copy/Download exports 100%
+  document.getElementById("packedOut").value =
+    fullPackedCache.length > 24000
+      ? fullPackedCache.slice(0, 24000) + "\n\n... [Preview truncated at 24k chars for fast rendering — Copy / Download exports full " + fullPackedCache.length.toLocaleString() + " chars] ..."
+      : fullPackedCache;
+
+  const cost = RepoPacker.calcRepoAuditCost({
+    modelKey,
+    inputTokens: activeTokens,
+    outputTokens: 2500,
+    auditsPerMonth: auditsMonth,
+    fxRate
+  });
+
+  const dangerBox = document.getElementById("cliffDangerBox");
+  const safeBox = document.getElementById("cliffSafeBox");
+  dangerBox.style.display = "none";
+  safeBox.style.display = "none";
+
+  if (cost.isLong) {
+    dangerBox.style.display = "block";
+    dangerBox.innerHTML = `🚨 <strong>272,000-Token Price Cliff Active (${activeTokens.toLocaleString()} tok)!</strong> Entire repository prompt is billed at 2× long-context rates. Click <strong>✂️ 1-Click Rescue &lt; 272k Cliff</strong> on the left to strip lockfiles/dist/tests and cut unit cost in half!`;
+  } else if (rawBaselineTokens > 272000 && activeTokens <= 272000) {
+    safeBox.style.display = "block";
+    safeBox.innerHTML = `✅ <strong>Rescued Below 272k Cliff!</strong> Raw folder was <strong>${rawBaselineTokens.toLocaleString()} tok</strong> (2× long tier), now pruned to <strong>${activeTokens.toLocaleString()} tok</strong> inside standard short-tier pricing!`;
+  }
+
+  document.getElementById("singleOff").textContent = "$" + cost.singleOffUsd.toFixed(2);
+  document.getElementById("singleOffSub").textContent = "≈ ¥" + cost.singleOffCny.toFixed(2) + " CNY / audit";
+  document.getElementById("singleOur").textContent = "¥" + cost.singleOurCny.toFixed(2);
+  document.getElementById("singleOurSub").textContent = "≈ $" + cost.singleOurUsd.toFixed(3) + " USD (@" + fxRate.toFixed(2) + ")";
+
+  const mSaveUsd = Math.max(0, cost.monthlyOffUsd - cost.monthlyOurUsd);
+  document.getElementById("monthlySave").textContent = "$" + mSaveUsd.toFixed(0);
+  document.getElementById("monthlySaveSub").textContent = "≈ ¥" + (mSaveUsd * fxRate).toFixed(0) + " saved / " + auditsMonth + " runs";
+
+  document.getElementById("pennyHighlight").textContent = "¥" + cost.singleOurCny.toFixed(2) + " CNY (~$" + cost.singleOurUsd.toFixed(3) + ")";
+  document.getElementById("retailHighlight").textContent = "$" + cost.singleOffUsd.toFixed(2) + " USD";
+
+  const ext = fmt === "xml" ? "xml" : "md";
+  document.getElementById("cliSnippet").textContent =
+`export OPENAI_BASE_URL="https://ccssb.cc/v1"
+export OPENAI_API_KEY="sk-your-ccssb-key"
+# Packed repo: ${activeTokens.toLocaleString()} tokens (${cost.isLong ? ">272k long tier" : "<=272k short tier"}) · ${cost.model.groupNote}
+# Single full-repo architectural audit: ¥${cost.singleOurCny.toFixed(2)} CNY vs Official $${cost.singleOffUsd.toFixed(2)} USD (file: repo-context.${ext})`;
+}
+
+function loadDemoRepo(prePruned) {
+  repoFiles = RepoPacker.createDemoMonorepo();
+  document.getElementById("fltLock").checked = !!prePruned;
+  document.getElementById("fltDist").checked = !!prePruned;
+  document.getElementById("fltTests").checked = false;
+  document.getElementById("fltDocs").checked = false;
+  document.getElementById("fltComments").checked = false;
+  renderAll();
+}
+
+function copyPacked(btn) {
+  navigator.clipboard.writeText(fullPackedCache);
+  const old = btn.textContent;
+  btn.textContent = "✔ Copied Full Repo!";
+  setTimeout(() => { btn.textContent = old; }, 1500);
+}
+
+function downloadPacked() {
+  const fmt = document.getElementById("fmtSel").value;
+  const ext = fmt === "xml" ? "xml" : "md";
+  const blob = new Blob([fullPackedCache], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "repo-prompt-context." + ext;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+const dz = document.getElementById("dropzone");
+dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+dz.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  dz.classList.remove("dragover");
+  const files = await RepoPacker.ingestDataTransfer(e.dataTransfer);
+  if (files.length > 0) {
+    repoFiles = files;
+    renderAll();
+  }
+});
+
+document.getElementById("dirInput").addEventListener("change", async (e) => {
+  const files = await RepoPacker.ingestFileList(e.target.files);
+  if (files.length > 0) { repoFiles = files; renderAll(); }
+});
+document.getElementById("filesInput").addEventListener("change", async (e) => {
+  const files = await RepoPacker.ingestFileList(e.target.files);
+  if (files.length > 0) { repoFiles = files; renderAll(); }
+});
+document.querySelectorAll("select, input[type='checkbox'], input[type='number']").forEach((el) => {
+  el.addEventListener("input", renderAll);
+  el.addEventListener("change", renderAll);
+});
+
+loadDemoRepo(false);
+</script>
+</body>
+</html>
